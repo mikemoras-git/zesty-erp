@@ -11,7 +11,8 @@ A private web app to track your ETF/UCITS portfolio at Interactive Brokers. It s
 | `sync.php` | Keeps your work and home laptop on the same data (stored on Papaki, in `data/`) |
 | `sync-config.example.php` | Template for your secret sync key |
 | `cloudflare-worker.js` | Only needed if PHP is ever unavailable. A free alternative to `proxy.php` |
-| `local/` | Desktop app for your laptop (Windows installer, Mac app, quick-test launchers). Not needed on Papaki |
+| `desktop/` | Portable Windows app (`ETF Portfolio.exe` source + build script). Not needed on Papaki |
+| `local/` | Developer test server (`local-server.py`, any OS). Not needed on Papaki |
 | `vendor/chart.umd.js` | Chart library (Chart.js 4.4.1, MIT), bundled so no CDN is needed |
 | `icon.png`, `icon.ico` | App icon |
 
@@ -23,20 +24,21 @@ git pull
 ```
 The app is in the `etf-portfolio/` folder.
 
-## Desktop app (on your laptop, not online)
+## Portable Windows app (on your laptop, not online)
 
-The same app can run as a desktop program instead of a website:
+The same app also runs as a portable Windows program. There is nothing to install.
 
-- **Build the package**: `etf-portfolio/local/build-desktop.sh` creates `dist/ETF-Portfolio-Desktop.zip`, containing a Windows installer and a Mac app.
-- **Windows**: unzip and double-click `Install on Windows.bat`. It installs to `%LOCALAPPDATA%\ETF Portfolio` (no admin rights needed), asks for a data folder and adds Desktop + Start menu shortcuts.
-- **Mac**: drag `ETF Portfolio.app` to Applications.
+- **Build**: `desktop/build-portable.sh` (needs the Mono C# compiler, `mcs`) creates `dist/ETF-Portfolio-Portable.zip`.
+- **Use**: unzip, put the `ETF Portfolio` folder anywhere (C:\, USB drive, NAS) and double-click `ETF Portfolio.exe`.
 - **What it does**:
-  - opens in its own window and saves your portfolio to `portfolio.json` in your data folder, with 30 daily backups;
+  - opens the app in its own window (Edge/Chrome app mode);
+  - saves the portfolio to `data\portfolio.json` next to the exe, with 30 daily backups;
   - fetches only prices and exchange rates from the internet;
-  - protects against overwriting newer data saved from another laptop (shared NAS folder).
-- **Quick test without installing**: double-click `local/Start-Windows.bat` or `local/Start-Mac.command`. This runs the same server in a visible window and opens your normal browser.
+  - stops by itself after the window is closed.
+- **Source**: `desktop/EtfPortfolio.cs`, a single C# file with no dependencies, built for .NET Framework 4, which is part of every Windows 10/11.
+- **For developers on any OS**: `python3 local/local-server.py` runs the same local server.
 
-You don't need to upload the `local/` folder to Papaki.
+You don't need to upload the `desktop/` or `local/` folders to Papaki.
 
 ## 2. Create your secret sync key (once)
 

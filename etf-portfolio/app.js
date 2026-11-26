@@ -15,6 +15,7 @@ const LS_SYNC = 'etfp.sync.v1';
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 const LOCAL_SYNC = { syncUrl: 'sync.php', syncKey: 'local-app', autoSync: true };
 let LOCAL_APP = null; // { dataFile, version, appMode } once detected
+const CLOUD_SYNCED_RE = /[\\/](OneDrive[^\\/]*|Dropbox|iCloud ?Drive|Mobile Documents|Google ?Drive|My Drive)[\\/]/i;
 const CURRENCIES = ['EUR', 'USD', 'NOK', 'GBP', 'CHF', 'SEK', 'DKK'];
 const FX_FALLBACK = { USD: 1.10, NOK: 11.7, GBP: 0.86, CHF: 0.94, SEK: 11.2, DKK: 7.46 };
 const TX_TYPES = {
@@ -1471,8 +1472,9 @@ function renderSettings() {
     </div>
     ${LOCAL_APP ? `<div class="card section"><h2>Your data file</h2>
       <p>Everything is saved automatically on this computer, in:<br><code style="word-break:break-all">${esc(LOCAL_APP.dataFile)}</code></p>
-      <p class="small muted">A copy of each day's data is kept for 30 days in the <i>backups</i> folder next to it. To use one portfolio on two laptops, pick the same shared folder (for example on your NAS) when installing on both. To change the folder, run the installer again.</p>
-      <div class="btn-row"><button class="btn" data-action="syncPush">Save now</button><span class="muted small">${syncMeta.at ? `Last saved: ${new Date(syncMeta.at).toLocaleString()}` : ''} · Desktop app ${esc(LOCAL_APP.version || '')}</span></div>
+      ${CLOUD_SYNCED_RE.test(LOCAL_APP.dataFile) ? '<div class="note"><b>⚠ This folder is synced to the cloud</b> (OneDrive, Dropbox, iCloud or Google Drive), so your data is uploaded online. To keep it on this computer only, move the whole <i>ETF Portfolio</i> folder somewhere else, e.g. <code>C:\\ETF Portfolio</code>.</div>' : ''}
+      <p class="small muted">A copy of each day's data is kept for 30 days in the <i>backups</i> folder next to it. The data travels with the <i>ETF Portfolio</i> folder: copy the folder to back it up or move it. To use one portfolio on two laptops, put the folder on your NAS and open the same <i>ETF Portfolio.exe</i> from both.</p>
+      <div class="btn-row"><button class="btn" data-action="syncPush">Save now</button>${LOCAL_APP.portable ? '<button class="btn" data-action="quitApp">Stop the app now</button>' : ''}<span class="muted small">${syncMeta.at ? `Last saved: ${new Date(syncMeta.at).toLocaleString()}` : ''} · Desktop app ${esc(LOCAL_APP.version || '')}</span></div>
     </div>` : syncCardHTML(s, syncMeta)}
     <div class="card section"><h2>Backup</h2>
       <div class="btn-row"><button class="btn" data-action="exportJSON">Export backup (JSON)</button><button class="btn" data-action="importJSON">Import backup</button><button class="btn" data-action="exportCSV">Export transactions (CSV)</button><button class="btn danger" data-action="resetAll">Delete all data</button></div>
@@ -1817,6 +1819,9 @@ async function localFileSync() {
     banner(`<span>⚠ Your data file could not be read (${esc(LOCAL_APP.dataFile)}): ${esc(e.message)}. If it is on your NAS, check that the NAS is reachable. Until then, changes stay in this window only.</span>`);
     return;
   }
+  if (CLOUD_SYNCED_RE.test(LOCAL_APP.dataFile)) {
+    banner(`<span>⚠ Your data folder is synced to the cloud (${esc(LOCAL_APP.dataFile)}), so it is uploaded online. To keep it offline, move the whole ETF Portfolio folder elsewhere, e.g. C:\\ETF Portfolio.</span><button class="btn sm" data-action="goto" data-tab="settings">Details</button>`);
+  }
   if (j && Array.isArray(j.transactions)) {
     const remote = String(j.updatedAt || '');
     syncBase = remote;
@@ -1940,6 +1945,12 @@ const actions = {
     download(`tax-report-${taxYear}.csv`, rows.map(r => r.map(csvCell).join(',')).join('\n'), 'text/csv');
   },
   syncPush: () => syncPush(false),
+  quitApp: async () => {
+    if (!confirm('Stop ETF Portfolio now? Your data is saved. (Useful before replacing ETF Portfolio.exe with a new version.)')) return;
+    flushPendingSync(); await syncChain.catch(() => {});
+    try { await fetch('__app/quit', { method: 'POST', headers: { 'X-Sync-Key': LOCAL_SYNC.syncKey }, body: '' }); } catch { /* already stopping */ }
+    document.body.innerHTML = '<div class="empty" style="padding:80px 20px"><h2>ETF Portfolio has stopped.</h2><p>You can close this window. Start it again with ETF Portfolio.exe.</p></div>';
+  },
   syncPull: () => syncPull({}),
   resetAll: () => {
     if (!confirm('Delete ALL transactions, ETFs and settings in this browser? Export a backup first if unsure.')) return;

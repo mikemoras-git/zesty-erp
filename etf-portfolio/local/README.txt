@@ -1,30 +1,15 @@
-ETF PORTFOLIO - TEST IT ON YOUR LAPTOP (before putting it online)
-==================================================================
+ETF PORTFOLIO - DEVELOPER TEST SERVER
+=====================================
 
-This folder runs the app on your own computer only. Nothing is uploaded.
-Live prices work exactly as they will on Papaki.
+For Windows users: use the portable app instead (desktop/ folder, or the
+ETF-Portfolio-Portable.zip download). It needs no Python and no installation.
 
-WINDOWS
-  Double-click  Start-Windows.bat
-  If Windows shows a blue "Windows protected your PC" box, click
-  "More info" > "Run anyway" (only the first time).
+This folder contains local-server.py, the same local server written in Python,
+for testing on any computer (Windows, Mac, Linux) with Python 3:
 
-MAC
-  Double-click  Start-Mac.command
-  The first time, macOS may block it: right-click it > Open > Open.
-  If it asks to install developer tools / Python, accept, then try again.
+    python3 local-server.py
 
-Your browser opens at  http://localhost:8765
-A black window stays open while the app runs. Close it to stop.
+It opens http://localhost:8765, fetches live prices, and saves the portfolio to
+~/ETF Portfolio/portfolio.json (30 daily backups). Stop it with Ctrl+C.
 
-GOOD TO KNOW
-- This is the quick test. For a real installed app with a Desktop icon,
-  see DESKTOP-README.txt (Windows installer / Mac app).
-- Your portfolio is saved to a file: C:\Users\<you>\ETF Portfolio\portfolio.json
-  (Mac: ~/ETF Portfolio/portfolio.json), with 30 daily backups next to it.
-- To try the app with sample data, click "Load demo data" on the
-  Dashboard. Delete it later in Settings > Delete all data.
-- Moving data to the online version:
-  Settings > Export backup here, then Import backup there.
-- Do NOT upload this "local" folder to Papaki. It isn't needed there
-  (and it's blocked by .htaccess in case it gets uploaded).
+Do NOT upload this folder to Papaki (it is blocked by .htaccess in case it is).

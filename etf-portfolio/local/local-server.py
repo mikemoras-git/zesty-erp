@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ETF Portfolio - local server for the desktop app (Mac) and the local test launcher.
+"""ETF Portfolio - developer test server (any OS). Windows users: use the portable ETF Portfolio.exe.
 
 Needs only Python 3, nothing to install. It:
   - serves the app on http://localhost:8765 (only reachable from this computer),
