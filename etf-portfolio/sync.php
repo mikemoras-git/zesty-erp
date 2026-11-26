@@ -48,6 +48,16 @@ if ($method === 'POST') {
     $data = json_decode($body, true);
     if (!is_array($data) || !isset($data['transactions']) || !is_array($data['transactions'])) fail(400, 'Invalid data');
 
+    // Never overwrite changes saved from another computer: the browser sends the version it
+    // last loaded/saved; if the stored copy changed since, refuse (the app then reloads it).
+    $base = isset($_SERVER['HTTP_X_BASE_UPDATED_AT']) ? $_SERVER['HTTP_X_BASE_UPDATED_AT'] : '';
+    if (is_file(DATA_FILE) && empty($_SERVER['HTTP_X_FORCE'])) {
+        $current = json_decode((string)@file_get_contents(DATA_FILE), true);
+        $stamp = is_array($current) && isset($current['updatedAt']) ? (string)$current['updatedAt'] : '';
+        $mine = isset($data['updatedAt']) ? (string)$data['updatedAt'] : '';
+        if (($base !== '' && $stamp !== $base) || ($base === '' && strcmp($stamp, $mine) > 0)) fail(409, 'Changed elsewhere');
+    }
+
     // Keep one backup per day (last 30 days)
     if (is_file(DATA_FILE)) {
         $bk = DATA_DIR . '/backup-' . date('Y-m-d') . '.json';

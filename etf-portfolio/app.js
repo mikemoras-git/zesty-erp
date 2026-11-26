@@ -7,10 +7,14 @@
  * Cloudflare Worker) or a public CORS proxy. FX: ECB rates (frankfurter.dev).
  */
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.2.0';
 const LS_KEY = 'etfp.state.v1';
 const LS_CACHE = 'etfp.cache.v1';
 const LS_SYNC = 'etfp.sync.v1';
+// Desktop app mode: served by local-server.ps1 / local-server.py, data saved to a file on disk
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const LOCAL_SYNC = { syncUrl: 'sync.php', syncKey: 'local-app', autoSync: true };
+let LOCAL_APP = null; // { dataFile, version, appMode } once detected
 const CURRENCIES = ['EUR', 'USD', 'NOK', 'GBP', 'CHF', 'SEK', 'DKK'];
 const FX_FALLBACK = { USD: 1.10, NOK: 11.7, GBP: 0.86, CHF: 0.94, SEK: 11.2, DKK: 7.46 };
 const TX_TYPES = {
@@ -193,11 +197,12 @@ let syncTimer = null;
 let suppressSync = false;
 
 function save(opts = {}) {
-  S.updatedAt = new Date().toISOString();
+  if (LOCAL_APP) Object.assign(S.settings, LOCAL_SYNC);
+  if (!opts.keepStamp) S.updatedAt = new Date().toISOString(); // housekeeping saves don't count as edits
   if (!storageSet(LS_KEY, JSON.stringify(S))) toast('Could not save to browser storage. Export a backup!');
   if (!opts.noSync && !suppressSync && S.settings.autoSync && S.settings.syncUrl && S.settings.syncKey) {
     clearTimeout(syncTimer);
-    syncTimer = setTimeout(() => syncPush(true), 3000);
+    syncTimer = setTimeout(() => { syncTimer = null; syncPush(true); }, LOCAL_APP ? 800 : 3000);
   }
 }
 function saveCache() {
@@ -811,7 +816,7 @@ function checkAlerts() {
       }
     }
   }
-  if (changed) save({ noSync: true });
+  if (changed) save({ noSync: true, keepStamp: true });
 }
 function notify(title, body) {
   toast(`${title}: ${body}`, 7000);
@@ -1381,6 +1386,17 @@ function renderReports() {
   $('#taxYear').addEventListener('change', e => { taxYear = e.target.value; renderReports(); });
 }
 
+function syncCardHTML(s, syncMeta) {
+  return `    <div class="card section"><h2>Sync between computers</h2>
+      <p class="small muted">Your data lives in this browser. To use the same portfolio on your work and home laptop, either upload <b>sync.php</b> to your web hosting (PHP) and set the same key on both computers, or use Export / Import below.</p>
+      <div class="form-grid">
+        <label class="field span2">Sync URL<input type="text" data-set="syncUrl" value="${esc(s.syncUrl)}" placeholder="sync.php or https://your-site/portfolio/sync.php"></label>
+        <label class="field">Sync key (same as in sync.php)<input type="password" data-set="syncKey" value="${esc(s.syncKey)}" autocomplete="off"></label>
+        <label class="check"><input type="checkbox" data-set="autoSync" ${s.autoSync ? 'checked' : ''}> Auto-sync on every change</label>
+      </div>
+      <div class="btn-row" style="margin-top:10px"><button class="btn" data-action="syncPush">⇧ Save to server</button><button class="btn" data-action="syncPull">⇩ Load from server</button><span class="muted small">${syncMeta.at ? `Last sync: ${new Date(syncMeta.at).toLocaleString()} (${syncMeta.dir})` : 'Never synced'}</span></div>
+    </div>`;
+}
 function renderSettings() {
   const el = $('#tab-settings');
   const s = S.settings, st = s.strategy;
@@ -1453,16 +1469,11 @@ function renderSettings() {
     <div class="card section"><h2>Notifications</h2>
       <label class="check"><input type="checkbox" id="notifChk" ${s.notifications ? 'checked' : ''}> Browser notifications for new buy-more / trim signals (while the app is open in a tab)</label>
     </div>
-    <div class="card section"><h2>Sync between computers</h2>
-      ${/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || location.protocol === 'file:' ? '<div class="note"><b>Local test version.</b> Sync works only in the online version on Papaki. Here your data stays in this browser. To keep it, use <i>Export backup</i> below, then <i>Import backup</i> online.</div>' : ''}
-      <p class="small muted">Your data lives in this browser. To use the same portfolio on your work and home laptop, either upload <b>sync.php</b> to your web hosting (PHP) and set the same key on both computers, or use Export / Import below.</p>
-      <div class="form-grid">
-        <label class="field span2">Sync URL<input type="text" data-set="syncUrl" value="${esc(s.syncUrl)}" placeholder="sync.php or https://your-site/portfolio/sync.php"></label>
-        <label class="field">Sync key (same as in sync.php)<input type="password" data-set="syncKey" value="${esc(s.syncKey)}" autocomplete="off"></label>
-        <label class="check"><input type="checkbox" data-set="autoSync" ${s.autoSync ? 'checked' : ''}> Auto-sync on every change</label>
-      </div>
-      <div class="btn-row" style="margin-top:10px"><button class="btn" data-action="syncPush">⇧ Save to server</button><button class="btn" data-action="syncPull">⇩ Load from server</button><span class="muted small">${syncMeta.at ? `Last sync: ${new Date(syncMeta.at).toLocaleString()} (${syncMeta.dir})` : 'Never synced'}</span></div>
-    </div>
+    ${LOCAL_APP ? `<div class="card section"><h2>Your data file</h2>
+      <p>Everything is saved automatically on this computer, in:<br><code style="word-break:break-all">${esc(LOCAL_APP.dataFile)}</code></p>
+      <p class="small muted">A copy of each day's data is kept for 30 days in the <i>backups</i> folder next to it. To use one portfolio on two laptops, pick the same shared folder (for example on your NAS) when installing on both. To change the folder, run the installer again.</p>
+      <div class="btn-row"><button class="btn" data-action="syncPush">Save now</button><span class="muted small">${syncMeta.at ? `Last saved: ${new Date(syncMeta.at).toLocaleString()}` : ''} · Desktop app ${esc(LOCAL_APP.version || '')}</span></div>
+    </div>` : syncCardHTML(s, syncMeta)}
     <div class="card section"><h2>Backup</h2>
       <div class="btn-row"><button class="btn" data-action="exportJSON">Export backup (JSON)</button><button class="btn" data-action="importJSON">Import backup</button><button class="btn" data-action="exportCSV">Export transactions (CSV)</button><button class="btn danger" data-action="resetAll">Delete all data</button></div>
       <p class="small muted">Version ${APP_VERSION} · ${S.transactions.length} transactions · last change ${new Date(S.updatedAt).toLocaleString()}</p>
@@ -1758,15 +1769,69 @@ function pickFile(accept, cb) {
 }
 
 /* ---------------------------------------------------------------- sync */
-async function syncPush(silent = false) {
+// Version of the saved copy this window last loaded or saved. Sent with each save so the
+// server refuses it if the copy was changed elsewhere in the meantime (e.g. your other laptop).
+let syncBase = (() => { try { return JSON.parse(storageGet(LS_SYNC) || '{}').updatedAt || ''; } catch { return ''; } })();
+let syncChain = Promise.resolve();
+function syncPush(silent = false) { // one save at a time, in order
+  syncChain = syncChain.then(() => doSyncPush(silent), () => doSyncPush(silent));
+  return syncChain;
+}
+async function doSyncPush(silent) {
   const s = S.settings;
   if (!s.syncUrl || !s.syncKey) { if (!silent) toast('Set the sync URL and key first.'); return; }
   try {
-    const r = await fetch(s.syncUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Sync-Key': s.syncKey }, body: JSON.stringify(S) });
-    if (!r.ok) throw new Error(`HTTP ${r.status}${r.status === 403 ? ' (wrong key?)' : ''}`);
-    storageSet(LS_SYNC, JSON.stringify({ at: Date.now(), dir: 'saved', updatedAt: S.updatedAt }));
-    if (!silent) toast('Saved to server.');
-  } catch (e) { toast('Sync failed: ' + e.message); }
+    const body = JSON.stringify(S), stamp = S.updatedAt;
+    const r = await fetch(s.syncUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Sync-Key': s.syncKey, 'X-Base-Updated-At': syncBase }, body, keepalive: body.length < 60000 });
+    if (r.status === 409) { // the saved copy changed elsewhere (your other computer)
+      await syncPull({ silent: true, noConfirm: true });
+      toast('Your portfolio was changed on another computer, so the latest version was loaded. Please check your last change in this window.', 10000);
+      return;
+    }
+    if (!r.ok) {
+      let msg = `HTTP ${r.status}`;
+      try { const j = await r.json(); if (j && j.error) msg = j.error; } catch { /* not JSON */ }
+      throw new Error(msg + (r.status === 403 && !LOCAL_APP ? ' (wrong key?)' : ''));
+    }
+    syncBase = stamp;
+    storageSet(LS_SYNC, JSON.stringify({ at: Date.now(), dir: 'saved', updatedAt: stamp }));
+    if (!silent) toast(LOCAL_APP ? 'Saved to your data file.' : 'Saved to server.');
+  } catch (e) { toast((LOCAL_APP ? 'Could not save to your data file: ' : 'Sync failed: ') + e.message, 8000); }
+}
+// Save immediately when the window is hidden or closed, if a save is waiting
+function flushPendingSync() {
+  if (!syncTimer) return;
+  clearTimeout(syncTimer); syncTimer = null;
+  syncPush(true);
+}
+async function detectLocalApp() {
+  if (!LOCAL_HOST) return;
+  try { const j = await fetchJSON('__app/info', {}, 3000); if (j && j.app === 'etf-portfolio') LOCAL_APP = j; } catch { /* plain local test server or offline */ }
+}
+// Desktop app start: the data file is the main copy, this browser only keeps a working copy
+async function localFileSync() {
+  Object.assign(S.settings, LOCAL_SYNC);
+  let j;
+  try { j = await fetchJSON('sync.php', { headers: { 'X-Sync-Key': LOCAL_SYNC.syncKey } }, 8000); }
+  catch (e) {
+    banner(`<span>⚠ Your data file could not be read (${esc(LOCAL_APP.dataFile)}): ${esc(e.message)}. If it is on your NAS, check that the NAS is reachable. Until then, changes stay in this window only.</span>`);
+    return;
+  }
+  if (j && Array.isArray(j.transactions)) {
+    const remote = String(j.updatedAt || '');
+    syncBase = remote;
+    if (remote > String(S.updatedAt || '')) {
+      S = normalizeState(j); Object.assign(S.settings, LOCAL_SYNC);
+      storageSet(LS_KEY, JSON.stringify(S)); invalidate();
+    } else if (remote < String(S.updatedAt || '')) await syncPush(true);
+  } else if (j && j.empty) {
+    syncBase = '';
+    if (S.updatedAt > new Date(0).toISOString()) await syncPush(true); // first run: move what this browser already had into the file
+  }
+}
+function startHeartbeat() {
+  // lets the desktop app's server stop by itself a few minutes after the window is closed
+  setInterval(() => { fetch('__app/ping', { cache: 'no-store' }).catch(() => {}); }, 60000);
 }
 async function syncPull(opts = {}) {
   const s = S.settings;
@@ -1776,12 +1841,13 @@ async function syncPull(opts = {}) {
     if (j.empty) { if (!opts.silent) toast('Nothing stored on the server yet. Use "Save to server" first.'); return; }
     if (!Array.isArray(j.transactions)) throw new Error('Invalid data');
     if (opts.onlyIfNewer && !(j.updatedAt > S.updatedAt)) return;
-    if (!opts.onlyIfNewer && !confirm(`Replace the data in this browser with the server copy (last changed ${new Date(j.updatedAt).toLocaleString()}, ${j.transactions.length} transactions)?`)) return;
-    const keep = { syncUrl: s.syncUrl, syncKey: s.syncKey, autoSync: s.autoSync };
+    if (!opts.onlyIfNewer && !opts.noConfirm && !confirm(`Replace the data in this browser with the server copy (last changed ${new Date(j.updatedAt).toLocaleString()}, ${j.transactions.length} transactions)?`)) return;
+    const keep = LOCAL_APP ? LOCAL_SYNC : { syncUrl: s.syncUrl, syncKey: s.syncKey, autoSync: s.autoSync };
     S = normalizeState(j); Object.assign(S.settings, keep);
     storageSet(LS_KEY, JSON.stringify(S));
-    storageSet(LS_SYNC, JSON.stringify({ at: Date.now(), dir: 'loaded', updatedAt: S.updatedAt }));
-    invalidate(); render(); toast('Loaded portfolio from server.');
+    syncBase = String(j.updatedAt || '');
+    storageSet(LS_SYNC, JSON.stringify({ at: Date.now(), dir: 'loaded', updatedAt: syncBase }));
+    invalidate(); render(); if (!opts.silent) toast(LOCAL_APP ? 'Loaded your data file.' : 'Loaded portfolio from server.');
   } catch (e) { if (!opts.silent) toast('Sync failed: ' + e.message); }
 }
 
@@ -1856,7 +1922,8 @@ const actions = {
     try {
       const j = JSON.parse(txt); if (!Array.isArray(j.transactions)) throw new Error('not a backup file');
       if (!confirm(`Replace ALL current data with this backup (${j.transactions.length} transactions)?`)) return;
-      S = normalizeState(j); save(); invalidate(); render(); toast('Backup restored.');
+      const keep = { syncUrl: S.settings.syncUrl, syncKey: S.settings.syncKey, autoSync: S.settings.autoSync };
+      S = normalizeState(j); Object.assign(S.settings, keep); save(); invalidate(); render(); toast('Backup restored.');
     } catch (e) { toast('Import failed: ' + e.message); }
   }),
   exportCSV,
@@ -1877,7 +1944,7 @@ const actions = {
   resetAll: () => {
     if (!confirm('Delete ALL transactions, ETFs and settings in this browser? Export a backup first if unsure.')) return;
     if (!confirm('Are you sure? This cannot be undone.')) return;
-    S = defaultState(); C = { quotes: {}, history: {}, fx: null, fxSeries: null }; save({ noSync: true }); saveCache(); invalidate(); render();
+    S = defaultState(); C = { quotes: {}, history: {}, fx: null, fxSeries: null }; save({ noSync: !LOCAL_APP }); saveCache(); invalidate(); render();
   },
   loadDemo,
 };
@@ -1916,7 +1983,13 @@ function init() {
   switchTab(currentTab);
   setupAutoRefresh();
   (async () => {
-    if (S.settings.autoSync && S.settings.syncUrl && S.settings.syncKey) await syncPull({ onlyIfNewer: true, silent: true });
+    await detectLocalApp();
+    if (LOCAL_APP) {
+      await localFileSync(); render();
+      if (LOCAL_APP.appMode) startHeartbeat();
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushPendingSync(); });
+      window.addEventListener('pagehide', flushPendingSync);
+    } else if (S.settings.autoSync && S.settings.syncUrl && S.settings.syncKey) await syncPull({ onlyIfNewer: true, silent: true });
     refreshAll();
   })();
 }

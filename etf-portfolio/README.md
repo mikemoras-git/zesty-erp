@@ -11,7 +11,9 @@ A private web app to track your ETF/UCITS portfolio at Interactive Brokers. It s
 | `sync.php` | Keeps your work and home laptop on the same data (stored on Papaki, in `data/`) |
 | `sync-config.example.php` | Template for your secret sync key |
 | `cloudflare-worker.js` | Only needed if PHP is ever unavailable. A free alternative to `proxy.php` |
-| `local/` | Run the app on your laptop for testing (Windows / Mac launchers). Not needed on Papaki |
+| `local/` | Desktop app for your laptop (Windows installer, Mac app, quick-test launchers). Not needed on Papaki |
+| `vendor/chart.umd.js` | Chart library (Chart.js 4.4.1, MIT), bundled so no CDN is needed |
+| `icon.png`, `icon.ico` | App icon |
 
 ## 1. Get the files on your laptop
 
@@ -21,14 +23,20 @@ git pull
 ```
 The app is in the `etf-portfolio/` folder.
 
-## Optional: test it on your laptop first
+## Desktop app (on your laptop, not online)
 
-Before uploading anything, you can run the app on your own computer only. Live prices work exactly as online; sync doesn't (data stays in that browser).
+The same app can run as a desktop program instead of a website:
 
-- **Windows**: double-click `etf-portfolio/local/Start-Windows.bat`
-- **Mac**: double-click `etf-portfolio/local/Start-Mac.command` (first time: right-click → Open)
+- **Build the package**: `etf-portfolio/local/build-desktop.sh` creates `dist/ETF-Portfolio-Desktop.zip`, containing a Windows installer and a Mac app.
+- **Windows**: unzip and double-click `Install on Windows.bat`. It installs to `%LOCALAPPDATA%\ETF Portfolio` (no admin rights needed), asks for a data folder and adds Desktop + Start menu shortcuts.
+- **Mac**: drag `ETF Portfolio.app` to Applications.
+- **What it does**:
+  - opens in its own window and saves your portfolio to `portfolio.json` in your data folder, with 30 daily backups;
+  - fetches only prices and exchange rates from the internet;
+  - protects against overwriting newer data saved from another laptop (shared NAS folder).
+- **Quick test without installing**: double-click `local/Start-Windows.bat` or `local/Start-Mac.command`. This runs the same server in a visible window and opens your normal browser.
 
-Your browser opens `http://localhost:8765`. Close the black window to stop. Details are in `local/README.txt`. You don't need to upload the `local/` folder to Papaki.
+You don't need to upload the `local/` folder to Papaki.
 
 ## 2. Create your secret sync key (once)
 
