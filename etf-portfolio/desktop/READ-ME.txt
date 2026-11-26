@@ -1,0 +1,44 @@
+ETF PORTFOLIO - PORTABLE APP FOR WINDOWS (no installation)
+==========================================================
+
+START
+  1. Unzip the download: right-click the zip > "Extract All" > Extract.
+     (Don't open it from inside the zip.)
+  2. Move the "ETF Portfolio" folder where you want to keep it, for example
+     C:\ETF Portfolio, a USB drive or a NAS folder.
+  3. Double-click "ETF Portfolio.exe". The app opens in its own window.
+     First time only: if Windows shows "Windows protected your PC",
+     click "More info" > "Run anyway". The app isn't signed by a publisher.
+
+  Tip: right-click ETF Portfolio.exe > Send to > Desktop (create shortcut)
+       or "Pin to Start" for quick access.
+
+WHAT IS IN THE FOLDER
+  ETF Portfolio.exe    the app (double-click it)
+  app\                 the app's pages. Don't change anything here.
+  data\                YOUR portfolio, created the first time you open the app:
+                         portfolio.json   everything you recorded
+                         backups\         a copy of each day's data, last 30 days
+  etf-portfolio.log    technical log (useful if something goes wrong)
+
+GOOD TO KNOW
+- Everything runs on this computer only. The internet is used just to fetch
+  prices (ticker symbols to Yahoo Finance) and exchange rates (ECB).
+- Your data travels with the folder: copy the whole folder to back it up or
+  move it to another computer.
+- Don't keep the folder inside OneDrive / Dropbox / Google Drive (or a Desktop
+  or Documents folder synced to OneDrive) if you want the data to stay offline.
+  The app warns you if it detects this.
+- Closing the window is enough: the app stops by itself a few minutes later.
+- Two laptops, one portfolio: put the folder on your NAS and open the same
+  ETF Portfolio.exe from both. The app won't let one laptop overwrite newer
+  changes made on the other.
+- Keep the data somewhere else: create a file "data-folder.txt" next to the
+  exe containing the folder path, e.g.  \\NAS\Private\ETF Portfolio
+
+UPDATING
+  Replace ETF Portfolio.exe and the app\ folder with the new version.
+  Keep your data\ folder.
+
+IF SOMETHING GOES WRONG
+  Send the file etf-portfolio.log (in this folder) and a screenshot.

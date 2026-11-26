@@ -1,0 +1,5 @@
+sync-config.php
+data/
+__pycache__/
+data-folder.txt
+dist/
